@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>GTA Radio Dial</title>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --card: #171b24;
+      --card-active: #222938;
+      --accent: #f5a623;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #2a3140;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 140px;
+    }
+
+    header {
+      max-width: 680px;
+      margin: 0 auto 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      background: rgba(245, 166, 35, 0.15);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .filters {
+      max-width: 680px;
+      margin: 0 auto 16px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .filter-btn {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+    }
+
+    .grid {
+      max-width: 680px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+    }
+
+    .station-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .station-card:active { transform: scale(0.98); }
+
+    .station-card.playing {
+      background: var(--card-active);
+      border-color: var(--accent);
+    }
+
+    .station-cover {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #1f2532;
+    }
+
+    .station-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .station-game {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .player-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(23, 27, 36, 0.96);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+      z-index: 100;
+    }
+
+    .player-inner {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .now-playing {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .now-playing img {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #222;
+      flex-shrink: 0;
+    }
+
+    .track-meta { min-width: 0; }
+
+    .track-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .track-sub {
+      font-size: 0.78rem;
+      color: var(--accent);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: var(--card-active);
+      color: var(--text);
+      border: 1px solid var(--border);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      font-size: 1rem;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .ctrl-btn.primary {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+      width: 48px;
+      height: 48px;
+      font-weight: 700;
+    }
+
+    .status-msg {
+      max-width: 680px;
+      margin: 40px auto;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* Banner por si iOS bloquea autoplay al abrir desde Atajos */
+    .tap-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(13, 15, 20, 0.92);
+      display: none;
+      place-items: center;
+      z-index: 200;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .tap-overlay.visible { display: grid; }
+
+    .tap-box {
+      background: var(--card);
+      border: 1px solid var(--accent);
+      border-radius: 18px;
+      padding: 28px 24px;
+      max-width: 360px;
+    }
+
+    .tap-box button {
+      margin-top: 16px;
+      background: var(--accent);
+      color: #111;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>GTA Radio Dial</h1>
+    <span class="badge">LIVE · LOOP</span>
+  </header>
+
+  <div class="filters" id="filters"></div>
+  <div id="status" class="status-msg">Cargando emisoras desde el feed RSS...</div>
+  <main class="grid" id="grid"></main>
+
+  <div class="player-bar">
+    <div class="player-inner">
+      <div class="now-playing">
+        <img id="player-cover" src="" alt="" />
+        <div class="track-meta">
+          <div class="track-title" id="player-title">Selecciona una emisora</div>
+          <div class="track-sub" id="player-sub">Listo para sintonizar</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="ctrl-btn" id="btn-prev" title="Anterior">⏮</button>
+        <button class="ctrl-btn" id="btn-reroll" title="Saltar a otro minuto aleatorio">🎲</button>
+        <button class="ctrl-btn primary" id="btn-play" title="Play / Pausa">▶</button>
+        <button class="ctrl-btn" id="btn-next" title="Siguiente">⏭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tap-overlay" id="tap-overlay">
+    <div class="tap-box">
+      <h2 id="tap-station-name" style="font-size:1.2rem;">Sintonizar emisora</h2>
+      <p style="color:var(--muted); font-size:0.9rem; margin-top:8px;">
+        iOS requiere un toque para activar el audio en directo.
+      </p>
+      <button id="tap-start-btn">Iniciar emisión</button>
+    </div>
+  </div>
+
+  <audio id="audio" preload="metadata" loop crossorigin="anonymous"></audio>
+
+  <script>
+    // =========================================================
+    // 1. PEGA AQUÍ LA URL DE TU FEED RSS (ej. rss.com o rcast.net)
+    // =========================================================
+    const RSS_FEED_URL = https://media.rss.com/vice-city/feed.xml;
+
+    // Proxy de respaldo por si tu proveedor RSS bloquea CORS al leer el XML
+    const CORS_PROXY = "https://api.allorigins.win/raw?url=";
+
+    const audio = document.getElementById("audio");
+    const gridEl = document.getElementById("grid");
+    const filtersEl = document.getElementById("filters");
+    const statusEl = document.getElementById("status");
+    const playerCover = document.getElementById("player-cover");
+    const playerTitle = document.getElementById("player-title");
+    const playerSub = document.getElementById("player-sub");
+    const btnPlay = document.getElementById("btn-play");
+    const tapOverlay = document.getElementById("tap-overlay");
+
+    let stations = [];
+    let filteredStations = [];
+    let currentIndex = -1;
+    let activeGameFilter = "Todos";
+    let shouldSeekRandomOnLoad = true;
+
+    // Detecta el juego si aparece en el título (ej. "[GTA IV] The Vibe" o "Vice City - Flash FM")
+    function detectGame(title, description) {
+      const text = `${title} ${description}`.toLowerCase();
+      if (text.includes("vice city stories") || text.includes("vcs")) return "GTA VCS";
+      if (text.includes("liberty city stories") || text.includes("lcs")) return "GTA LCS";
+      if (text.includes("vice city") || text.includes("vc")) return "GTA Vice City";
+      if (text.includes("san andreas") || text.includes("sa")) return "GTA San Andreas";
+      if (text.includes("gta iv") || text.includes("gta 4")) return "GTA IV";
+      if (text.includes("gta v") || text.includes("gta 5")) return "GTA V";
+      if (text.includes("gta iii") || text.includes("gta 3")) return "GTA III";
+      return "GTA Radio";
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec)) return "00:00";
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      return h > 0
+        ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+        : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    async function fetchRSS() {
+      try {
+        let res = await fetch(RSS_FEED_URL);
+        if (!res.ok) throw new Error("Direct fetch failed");
+        return await res.text();
+      } catch (err) {
+        const proxyRes = await fetch(CORS_PROXY + encodeURIComponent(RSS_FEED_URL));
+        if (!proxyRes.ok) throw new Error("No se pudo leer el feed RSS");
+        return await proxyRes.text();
+      }
+    }
+
+    function parseRSS(xmlText) {
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(xmlText, "text/xml");
+
+      const channelImg =
+        xml.querySelector("channel > image > url")?.textContent ||
+        xml.getElementsByTagName("itunes:image")[0]?.getAttribute("href") ||
+        "";
+
+      const items = Array.from(xml.querySelectorAll("item"));
+
+      return items
+        .map((item, idx) => {
+          const title = item.querySelector("title")?.textContent?.trim() || `Emisora ${idx + 1}`;
+          const description = item.querySelector("description")?.textContent || "";
+          const enclosure = item.querySelector("enclosure");
+          const audioUrl = enclosure?.getAttribute("url") || "";
+          const itunesImg = item.getElementsByTagName("itunes:image")[0]?.getAttribute("href");
+          const cover = itunesImg || channelImg;
+          const game = detectGame(title, description);
+
+          return { id: idx, title, audioUrl, cover, game };
+        })
+        .filter((s) => s.audioUrl);
+    }
+
+    function renderFilters() {
+      const games = ["Todos", ...new Set(stations.map((s) => s.game))];
+      filtersEl.innerHTML = "";
+      games.forEach((game) => {
+        const btn = document.createElement("button");
+        btn.className = `filter-btn ${game === activeGameFilter ? "active" : ""}`;
+        btn.textContent = game;
+        btn.onclick = () => {
+          activeGameFilter = game;
+          renderFilters();
+          renderStations();
+        };
+        filtersEl.appendChild(btn);
+      });
+    }
+
+    function renderStations() {
+      filteredStations =
+        activeGameFilter === "Todos"
+          ? stations
+          : stations.filter((s) => s.game === activeGameFilter);
+
+      gridEl.innerHTML = "";
+      filteredStations.forEach((station) => {
+        const isCurrent = currentIndex !== -1 && stations[currentIndex]?.id === station.id;
+        const card = document.createElement("div");
+        card.className = `station-card ${isCurrent ? "playing" : ""}`;
+        card.innerHTML = `
+          <img class="station-cover" src="${station.cover}" alt="${station.title}" loading="lazy" />
+          <div>
+            <div class="station-title">${station.title}</div>
+            <div class="station-game">${station.game}</div>
+          </div>
+        `;
+        card.onclick = () => playStationById(station.id, true);
+        gridEl.appendChild(card);
+      });
+    }
+
+    // =========================================================
+    // 2. INTEGRACIÓN CON iOS / CARPLAY (MEDIA SESSION API)
+    // =========================================================
+    function updateMediaSession(station) {
+      if (!("mediaSession" in navigator)) return;
+
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: station.title,
+        artist: station.game,
+        album: "Grand Theft Auto Radio",
+        artwork: station.cover
+          ? [
+              { src: station.cover, sizes: "256x256", type: "image/jpeg" },
+              { src: station.cover, sizes: "512x512", type: "image/jpeg" }
+            ]
+          : []
+      });
+
+      navigator.mediaSession.setActionHandler("play", () => audio.play());
+      navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+      navigator.mediaSession.setActionHandler("previoustrack", () => switchStation(-1));
+      navigator.mediaSession.setActionHandler("nexttrack", () => switchStation(1));
+    }
+
+    // =========================================================
+    // 3. SALTO A MINUTO ALEATORIO + BUCLE INFINITO
+    // =========================================================
+    function seekRandomMinute() {
+      if (!isFinite(audio.duration) || audio.duration <= 10) return;
+      // Evita caer justo en los últimos 30 segundos del archivo
+      const maxStart = Math.max(0, audio.duration - 30);
+      const randomTime = Math.floor(Math.random() * maxStart);
+      audio.currentTime = randomTime;
+      const station = stations[currentIndex];
+      if (station) {
+        playerSub.textContent = `${station.game} · Sintonizado en ${formatTime(randomTime)}`;
+      }
+    }
+
+    audio.addEventListener("loadedmetadata", () => {
+      if (shouldSeekRandomOnLoad) {
+        seekRandomMinute();
+        shouldSeekRandomOnLoad = false;
+      }
+    });
+
+    // Respaldo extra de bucle infinito por si iOS ignora el atributo loop
+    audio.addEventListener("ended", () => {
+      audio.currentTime = 0;
+      audio.play();
+    });
+
+    audio.addEventListener("play", () => {
+      btnPlay.textContent = "⏸";
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
+    });
+
+    audio.addEventListener("pause", () => {
+      btnPlay.textContent = "▶";
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
+    });
+
+    async function playStationById(id, randomStart = true) {
+      const idx = stations.findIndex((s) => s.id === id);
+      if (idx === -1) return;
+
+      currentIndex = idx;
+      const station = stations[idx];
+      shouldSeekRandomOnLoad = randomStart;
+
+      playerCover.src = station.cover;
+      playerTitle.textContent = station.title;
+      playerSub.textContent = `${station.game} · Buscando frecuencia...`;
+
+      audio.src = station.audioUrl;
+      audio.loop = true;
+
+      renderStations();
+      updateMediaSession(station);
+
+      try {
+        await audio.play();
+        tapOverlay.classList.remove("visible");
+      } catch (err) {
+        // Si Safari bloquea el autoplay sin toque previo, muestra botón grande táctil
+        document.getElementById("tap-station-name").textContent = station.title;
+        tapOverlay.classList.add("visible");
+      }
+    }
+
+    function switchStation(step) {
+      if (!stations.length) return;
+      const nextIdx = (currentIndex + step + stations.length) % stations.length;
+      playStationById(stations[nextIdx].id, true);
+    }
+
+    btnPlay.onclick = () => {
+      if (!audio.src && stations.length) {
+        playStationById(stations[0].id, true);
+        return;
+      }
+      audio.paused ? audio.play() : audio.pause();
+    };
+
+    document.getElementById("btn-prev").onclick = () => switchStation(-1);
+    document.getElementById("btn-next").onclick = () => switchStation(1);
+    document.getElementById("btn-reroll").onclick = () => seekRandomMinute();
+
+    document.getElementById("tap-start-btn").onclick = async () => {
+      await audio.play();
+      tapOverlay.classList.remove("visible");
+    };
+
+    // =========================================================
+    // 4. ARRANQUE DIRECTO POR PARÁMETRO URL (PARA ATAJOS DE iOS)
+    // Ejemplo: tuweb.com/?radio=flash  o  tuweb.com/?radio=vibe
+    // =========================================================
+    async function init() {
+      try {
+        const xmlText = await fetchRSS();
+        stations = parseRSS(xmlText);
+
+        if (!stations.length) {
+          statusEl.textContent = "No se encontraron archivos de audio en el feed RSS.";
+          return;
+        }
+
+        statusEl.style.display = "none";
+        renderFilters();
+        renderStations();
+
+        const params = new URLSearchParams(window.location.search);
+        const queryRadio = params.get("radio")?.toLowerCase().trim();
+
+        if (queryRadio) {
+          const match = stations.find((s) => s.title.toLowerCase().includes(queryRadio));
+          if (match) {
+            playStationById(match.id, true);
+          }
+        }
+      } catch (err) {
+        statusEl.textContent = `Error al cargar el RSS: ${err.message}`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
